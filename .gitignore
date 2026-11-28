@@ -1,0 +1,9 @@
+build/
+cmake-build-*/
+*.sqlite
+*.sqlite3
+*.db
+.vs/
+.vscode/
+*.user
+*.suo
