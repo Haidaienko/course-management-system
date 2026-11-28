@@ -1,11 +1,14 @@
 cmake_minimum_required(VERSION 3.20)
-project(CourseManagementSystem VERSION 1.0.0 LANGUAGES CXX)
+project(CourseManagementSystem VERSION 1.0.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
 include(FetchContent)
+if(NOT DEFINED CMAKE_POLICY_VERSION_MINIMUM)
+    set(CMAKE_POLICY_VERSION_MINIMUM 3.5)
+endif()
 
 # SQLite3
 find_package(SQLite3 QUIET)
@@ -13,10 +16,18 @@ if(NOT SQLite3_FOUND)
     FetchContent_Declare(
         sqlite3
         URL https://www.sqlite.org/2024/sqlite-amalgamation-3450100.zip
+        DOWNLOAD_EXTRACT_TIMESTAMP TRUE
     )
     FetchContent_MakeAvailable(sqlite3)
-    add_library(SQLite::SQLite3 STATIC ${sqlite3_SOURCE_DIR}/sqlite3.c)
-    target_include_directories(SQLite::SQLite3 PUBLIC ${sqlite3_SOURCE_DIR})
+    add_library(sqlite3_lib STATIC ${sqlite3_SOURCE_DIR}/sqlite3.c)
+    target_include_directories(sqlite3_lib PUBLIC $<BUILD_INTERFACE:${sqlite3_SOURCE_DIR}>)
+    add_library(SQLite::SQLite3 ALIAS sqlite3_lib)
+    install(TARGETS sqlite3_lib EXPORT SqliteOrmTargets ARCHIVE DESTINATION lib)
+
+    file(WRITE "${CMAKE_BINARY_DIR}/cmake/FindSQLite3.cmake"
+        "set(SQLite3_FOUND TRUE)\nset(SQLite3_INCLUDE_DIRS \"${sqlite3_SOURCE_DIR}\")\n"
+    )
+    list(PREPEND CMAKE_MODULE_PATH "${CMAKE_BINARY_DIR}/cmake")
 endif()
 
 # sqlite_orm (header-only)

@@ -7,7 +7,7 @@ DatabaseManager::DatabaseManager(const std::string& dbPath)
     : dbPath_(dbPath) {
     try {
         storage_ = std::make_unique<StorageType>(makeStorage(dbPath_));
-        storage_->pragma.foreign_keys(true);
+        // foreign_keys pragma is set via open callback in sqlite_orm v1.8
     } catch (const std::exception& ex) {
         throw StorageException(std::string("Не вдалося відкрити БД: ") + ex.what());
     }

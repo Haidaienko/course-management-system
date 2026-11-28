@@ -67,9 +67,9 @@ EnrollmentRepository::EnrollmentRepository(DatabaseManager& db) : db_(db) {}
 
 int EnrollmentRepository::add(const Enrollment& enrollment) {
     try {
-        Enrollment copy = enrollment;
-        copy.id = 0;
-        return db_.storage().insert(copy);
+        auto row = enrollmentToRow(enrollment);
+        row.id = 0;
+        return db_.storage().insert(row);
     } catch (const std::exception& ex) {
         throw StorageException(std::string("Помилка додавання реєстрації: ") + ex.what());
     }
@@ -77,9 +77,9 @@ int EnrollmentRepository::add(const Enrollment& enrollment) {
 
 std::optional<Enrollment> EnrollmentRepository::getById(int id) {
     try {
-        auto ptr = db_.storage().get_pointer<Enrollment>(id);
+        auto ptr = db_.storage().get_pointer<EnrollmentRow>(id);
         if (!ptr) return std::nullopt;
-        return *ptr;
+        return rowToEnrollment(*ptr);
     } catch (const std::exception& ex) {
         throw StorageException(std::string("Помилка отримання реєстрації за ID: ") + ex.what());
     }
@@ -87,7 +87,12 @@ std::optional<Enrollment> EnrollmentRepository::getById(int id) {
 
 std::vector<Enrollment> EnrollmentRepository::getAll() {
     try {
-        return db_.storage().get_all<Enrollment>();
+        auto rows = db_.storage().get_all<EnrollmentRow>();
+        std::vector<Enrollment> result;
+        result.reserve(rows.size());
+        for (const auto& r : rows)
+            result.push_back(rowToEnrollment(r));
+        return result;
     } catch (const std::exception& ex) {
         throw StorageException(std::string("Помилка читання реєстрацій: ") + ex.what());
     }
@@ -98,7 +103,7 @@ std::vector<Enrollment> EnrollmentRepository::findByCriteria(
     std::optional<EnrollmentStatus> status,
     const std::optional<std::string>& studentName) {
     try {
-        auto all = db_.storage().get_all<Enrollment>();
+        auto all = getAll();
         std::vector<Enrollment> result;
         for (const auto& e : all) {
             if (courseId.has_value() && e.courseId != *courseId) continue;
@@ -107,6 +112,8 @@ std::vector<Enrollment> EnrollmentRepository::findByCriteria(
             result.push_back(e);
         }
         return result;
+    } catch (const StorageException&) {
+        throw;
     } catch (const std::exception& ex) {
         throw StorageException(std::string("Помилка пошуку реєстрацій за критеріями: ") + ex.what());
     }
@@ -114,7 +121,8 @@ std::vector<Enrollment> EnrollmentRepository::findByCriteria(
 
 void EnrollmentRepository::update(const Enrollment& enrollment) {
     try {
-        db_.storage().update(enrollment);
+        auto row = enrollmentToRow(enrollment);
+        db_.storage().update(row);
     } catch (const std::exception& ex) {
         throw StorageException(std::string("Помилка оновлення реєстрації: ") + ex.what());
     }
@@ -124,7 +132,7 @@ bool EnrollmentRepository::remove(int id) {
     try {
         auto existing = getById(id);
         if (!existing.has_value()) return false;
-        db_.storage().remove<Enrollment>(id);
+        db_.storage().remove<EnrollmentRow>(id);
         return true;
     } catch (const std::exception& ex) {
         throw StorageException(std::string("Помилка видалення реєстрації: ") + ex.what());
@@ -150,8 +158,8 @@ std::vector<int> EnrollmentRepository::enrollStudentsTransaction(
             if (simulateFailure && name.empty()) {
                 throw StorageException("Ім'я слухача не може бути порожнім (ініційовано відкат)");
             }
-            Enrollment e{0, courseId, name, date, std::nullopt, EnrollmentStatus::Registered};
-            int id = st.insert(e);
+            EnrollmentRow row{0, courseId, name, date, std::nullopt, "Registered"};
+            int id = st.insert(row);
             insertedIds.push_back(id);
         }
 
